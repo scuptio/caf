@@ -54,6 +54,13 @@ pub fn assemble(cfg: &Config, base: &Path) -> Result<BuildOutput> {
     // Only write format versions this build can also read (fail-closed).
     caf_core::version::spec(cfg.format_version)
         .with_context(|| format!("unsupported format_version {}", cfg.format_version))?;
+    if let Some(version) = &cfg.policy.llm
+        && (version != "caf:llm@1"
+            || cfg.execution.profile != "caf-x1"
+            || cfg.execution.deterministic)
+    {
+        bail!("LLM requires caf:llm@1 and caf-x1 with deterministic=false");
+    }
     let prepared = prepare(cfg, base)?;
     if let Some(encrypt) = &cfg.encrypt {
         assemble_sealed(cfg, &prepared, encrypt)
@@ -665,6 +672,7 @@ fn resources(cfg: &Config) -> ResourceLimits {
 
 fn policy(cfg: &Config) -> CapabilityPolicy {
     CapabilityPolicy {
+        llm: cfg.policy.llm.clone(),
         self_read: cfg.policy.self_read,
         network: cfg.policy.network,
         filesystem: cfg.policy.filesystem,
@@ -777,6 +785,24 @@ fn build_components(
         }
         let mut blob =
             std::fs::read(base.join(&c.path)).with_context(|| format!("read wasm {}", c.path))?;
+
+        // LLM imports require an explicit mediated capability, never network=true.
+        for section in wasmparser::Parser::new(0).parse_all(&blob) {
+            if let wasmparser::Payload::ImportSection(reader) = section? {
+                for group in reader {
+                    for item in group? {
+                        let (_, import) = item?;
+                        if import.module.starts_with("caf:llm/")
+                            && (import.module != "caf:llm/v1"
+                                || import.name != "exchange"
+                                || cfg.policy.llm.as_deref() != Some("caf:llm@1"))
+                        {
+                            bail!("undeclared or unsupported LLM import in {}", c.name);
+                        }
+                    }
+                }
+            }
+        }
 
         // Resolve this component's world in the parsed WIT (if any).
         let world = match wit {

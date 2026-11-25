@@ -17,7 +17,7 @@
 use caf_core::manifest::{CapabilityPolicy, ExecutionProfile, ResourceLimits};
 
 /// Host function groups of the `caf` ABI, classified by the capability they
-/// require. Anything outside these two groups is undeclared and rejected.
+/// require. The versioned LLM mailbox is a separate mediated group.
 pub const PAYLOAD_FS_FUNCS: &[&str] = &["open", "read", "readdir", "stat", "seek", "close"];
 /// Meta host functions (introspection, output, abort) available to every
 /// component regardless of policy.
@@ -45,6 +45,8 @@ impl Import {
 /// What the runtime is allowed to provide to a component after admission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grants {
+    /// The versioned mediated LLM mailbox.
+    pub llm: bool,
     /// The read-only, scope-restricted payload filesystem.
     pub payload_fs: bool,
 }
@@ -114,6 +116,9 @@ impl std::error::Error for AdmissionError {}
 
 /// Fail-fast check of the policy flags alone (artifact open time).
 pub fn check_policy_supported(policy: &CapabilityPolicy) -> Result<(), AdmissionError> {
+    if policy.llm.as_deref().is_some_and(|v| v != "caf:llm@1") {
+        return Err(AdmissionError::UnsupportedCapability("llm version"));
+    }
     if policy.network {
         return Err(AdmissionError::UnsupportedCapability("network"));
     }
@@ -142,11 +147,25 @@ pub const PROFILE_CAF_D1: &str = "caf-d1";
 pub fn check_execution_profile(exec: &ExecutionProfile) -> Result<(), AdmissionError> {
     match exec.profile.as_str() {
         PROFILE_CAF_D1 if exec.deterministic => Ok(()),
+        "caf-x1" if !exec.deterministic => Ok(()),
         PROFILE_CAF_D1 => Err(AdmissionError::ProfileRequiresDeterministic(
             exec.profile.clone(),
         )),
         other => Err(AdmissionError::UnsupportedProfile(other.to_string())),
     }
+}
+
+/// Check the relationship between effects and the execution profile.
+pub fn check_execution_policy(
+    exec: &ExecutionProfile,
+    policy: &CapabilityPolicy,
+) -> Result<(), AdmissionError> {
+    check_execution_profile(exec)?;
+    check_policy_supported(policy)?;
+    if policy.llm.is_some() && (exec.profile != "caf-x1" || exec.deterministic) {
+        return Err(AdmissionError::UnsupportedCapability("llm requires caf-x1"));
+    }
+    Ok(())
 }
 
 /// Admission: resolve a component's requested imports against the artifact's
@@ -159,8 +178,17 @@ pub fn resolve_imports(
     check_policy_supported(policy)?;
     let grants = Grants {
         payload_fs: policy.self_read,
+        llm: policy.llm.as_deref() == Some("caf:llm@1"),
     };
     for imp in imports {
+        if imp.module == "caf:llm/v1" && imp.name == "exchange" {
+            if !grants.llm {
+                return Err(AdmissionError::CapabilityNotGranted {
+                    name: "caf:llm/v1.exchange".into(),
+                });
+            }
+            continue;
+        }
         if imp.module != "caf" {
             return Err(AdmissionError::UndeclaredImport {
                 module: imp.module.clone(),
@@ -276,6 +304,7 @@ mod tests {
 
     fn policy(self_read: bool) -> CapabilityPolicy {
         CapabilityPolicy {
+            llm: None,
             self_read,
             network: false,
             filesystem: false,
@@ -323,7 +352,13 @@ mod tests {
             Import::new("caf", "emit"),
         ];
         let grants = resolve_imports(&policy(true), &imports);
-        assert_eq!(grants, Ok(Grants { payload_fs: true }));
+        assert_eq!(
+            grants,
+            Ok(Grants {
+                payload_fs: true,
+                llm: false
+            })
+        );
     }
 
     #[test]
@@ -402,5 +437,39 @@ mod tests {
         assert!(m.charge_read(u64::MAX));
         assert!(!m.charge_read(1)); // saturates, no wrap, still bounded
         assert_eq!(m.read_used(), u64::MAX);
+    }
+}
+
+#[cfg(test)]
+mod llm_policy_tests {
+    use super::*;
+    #[test]
+    fn llm_is_versioned_mediated_and_external() {
+        let mut policy = CapabilityPolicy {
+            llm: None,
+            self_read: false,
+            network: false,
+            filesystem: false,
+            clock: false,
+            random: false,
+        };
+        let imports = [Import::new("caf:llm/v1", "exchange")];
+        assert!(resolve_imports(&policy, &imports).is_err());
+        policy.llm = Some("caf:llm@2".into());
+        assert!(resolve_imports(&policy, &imports).is_err());
+        policy.llm = Some("caf:llm@1".into());
+        assert!(resolve_imports(&policy, &imports).unwrap().llm);
+        assert!(resolve_imports(&policy, &[Import::new("caf:llm/v2", "exchange")]).is_err());
+        assert!(resolve_imports(&policy, &[Import::new("env", "fetch")]).is_err());
+        let mut execution = ExecutionProfile {
+            profile: "caf-d1".into(),
+            deterministic: true,
+        };
+        assert!(check_execution_policy(&execution, &policy).is_err());
+        execution.profile = "caf-x1".into();
+        execution.deterministic = false;
+        assert!(check_execution_policy(&execution, &policy).is_ok());
+        policy.network = true;
+        assert!(check_execution_policy(&execution, &policy).is_err());
     }
 }

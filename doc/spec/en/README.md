@@ -10,3 +10,5 @@ Reading order:
 4. [versioning.md](versioning.md) — the maintainer upgrade guide: version axes, when a bump is required, the per-version folder procedure.
 
 See also [../terminology.md](../terminology.md) — the English–Chinese glossary shared across CAF ecosystem documents.
+
+- [caf:llm/v1](llm-v1.md)

@@ -301,3 +301,35 @@ mod tests {
         abort_with(7);
     }
 }
+
+/// Submit/query a caf:llm/v1 task without blocking. Requires policy.llm and caf-x1.
+pub fn llm_exchange(request: &str) -> Result<String, String> {
+    if request.len() > 32768 {
+        return Err("LLM request too large".into());
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        #[link(wasm_import_module = "caf:llm/v1")]
+        unsafe extern "C" {
+            fn exchange(ptr: u32, len: u32, out: u32, capacity: u32) -> i32;
+        }
+        let mut out = vec![0u8; 131072];
+        let n = unsafe {
+            exchange(
+                request.as_ptr() as u32,
+                request.len() as u32,
+                out.as_mut_ptr() as u32,
+                out.len() as u32,
+            )
+        };
+        if n < 0 || n as usize > out.len() {
+            return Err("LLM exchange rejected".into());
+        }
+        out.truncate(n as usize);
+        String::from_utf8(out).map_err(|_| "Invalid LLM UTF-8".into())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Err("LLM host unavailable".into())
+    }
+}

@@ -161,6 +161,9 @@ impl Default for ResourceConfig {
 /// `[policy]`: the deny-by-default capability policy.
 #[derive(Deserialize)]
 pub struct PolicyConfig {
+    /// Mediated host capability (currently caf:llm@1).
+    #[serde(default)]
+    pub llm: Option<String>,
     /// Components may read the artifact's own payload via the `caf.*` ABI.
     #[serde(default = "default_true")]
     pub self_read: bool,
@@ -181,6 +184,7 @@ pub struct PolicyConfig {
 impl Default for PolicyConfig {
     fn default() -> Self {
         Self {
+            llm: None,
             self_read: true,
             network: false,
             filesystem: false,

@@ -259,6 +259,9 @@ pub struct ResourceLimits {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct CapabilityPolicy {
+    /// Versioned mediated LLM capability; omitted for legacy artifacts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm: Option<String>,
     /// May read the artifact's own payload (the scoped `payload-fs` host ABI).
     pub self_read: bool,
     /// Network access (unsupported; rejected at admission).

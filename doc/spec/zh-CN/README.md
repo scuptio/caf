@@ -10,3 +10,5 @@
 4. [versioning.md](versioning.md) —— 维护者升级指南:版本轴、何时需要升版、逐版本目录流程。
 
 另见 [../terminology.md](../terminology.md) —— CAF 生态文档共用的英中术语表。
+
+- [caf:llm/v1](llm-v1.md)

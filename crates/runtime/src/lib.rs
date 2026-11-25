@@ -17,6 +17,9 @@
 
 #![warn(missing_docs)]
 
+/// Versioned external-input mailbox.
+pub mod llm;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -384,7 +387,7 @@ impl Artifact {
             // profile likewise must name a machine-checkable configuration.
             caf_security::check_policy_supported(&manifest.policy)
                 .map_err(|e| anyhow::anyhow!("admission rejected: {e}"))?;
-            caf_security::check_execution_profile(&manifest.execution)
+            caf_security::check_execution_policy(&manifest.execution, &manifest.policy)
                 .map_err(|e| anyhow::anyhow!("admission rejected: {e}"))?;
             // Admission, part 2: every component import must resolve against the
             // declared policy before anyone can instantiate it (fail-closed).
@@ -641,7 +644,7 @@ impl Artifact {
             // Admission: identical policy gates to the plaintext path.
             caf_security::check_policy_supported(&manifest.policy)
                 .map_err(|e| anyhow::anyhow!("admission rejected: {e}"))?;
-            caf_security::check_execution_profile(&manifest.execution)
+            caf_security::check_execution_policy(&manifest.execution, &manifest.policy)
                 .map_err(|e| anyhow::anyhow!("admission rejected: {e}"))?;
             for (comp, imports) in private.components.iter().zip(&component_imports) {
                 caf_security::resolve_imports(&manifest.policy, imports).map_err(|e| {
@@ -1127,6 +1130,7 @@ struct Fs {
 }
 
 struct HostState {
+    llm: llm::Mailbox,
     fs: Fs,
     fds: Vec<Option<OpenFile>>,
     artifact: Arc<Artifact>,
@@ -1274,6 +1278,39 @@ fn write_guest(caller: &mut Caller<'_, HostState>, ptr: i32, data: &[u8]) -> boo
     match caller.get_export("memory") {
         Some(Extern::Memory(m)) => m.write(caller, ptr as usize, data).is_ok(),
         _ => false,
+    }
+}
+
+fn host_llm_exchange(
+    mut caller: Caller<'_, HostState>,
+    ptr: i32,
+    len: i32,
+    out: i32,
+    capacity: i32,
+) -> i32 {
+    if len < 0
+        || len as usize > llm::REQUEST_MAX
+        || capacity != llm::RESPONSE_MAX as i32
+        || guest_range(&mut caller, out, capacity).is_none()
+    {
+        return -1;
+    }
+    let Some(bytes) = read_guest_output(&mut caller, ptr, len) else {
+        return -1;
+    };
+    // Reserve the maximum reply budget before side effects.
+    if !caller
+        .data_mut()
+        .meter
+        .charge_output(llm::RESPONSE_MAX as u64)
+    {
+        return -1;
+    }
+    let reply = caller.data_mut().llm.exchange(&bytes);
+    if write_guest(&mut caller, out, &reply) {
+        reply.len() as i32
+    } else {
+        -1
     }
 }
 
@@ -1506,6 +1543,11 @@ pub struct Usage {
 }
 
 impl Session {
+    /// Host-only access to this component session mailbox. Authorize each drained request before transport.
+    pub fn llm(&mut self) -> &mut llm::Mailbox {
+        &mut self.store.data_mut().llm
+    }
+
     /// The wasm signature (params/results) of an exported function.
     pub fn signature(&mut self, name: &str) -> Result<wasmtime::FuncType> {
         let func = self
@@ -1524,7 +1566,7 @@ impl Session {
         let result_arity = func.ty(&self.store).results().len();
         let mut results = vec![Val::I32(0); result_arity];
         func.call(&mut self.store, args, &mut results)
-            .map_err(|e| anyhow::anyhow!("call '{name}': {e}"))?;
+            .map_err(|e| anyhow::anyhow!("call '{name}': {e:#}"))?;
         // Return values cross the host boundary: charge them against the
         // output budget, exactly like emit/log bytes.
         let bytes: u64 = results.iter().map(val_size).sum();
@@ -1621,6 +1663,9 @@ pub fn instantiate_at(artifact: &Arc<Artifact>, index: usize) -> Result<Session>
         linker.func_wrap("caf", "seek", host_seek)?;
         linker.func_wrap("caf", "close", host_close)?;
     }
+    if grants.llm {
+        linker.func_wrap("caf:llm/v1", "exchange", host_llm_exchange)?;
+    }
     linker.func_wrap("caf", "self_size", host_self_size)?;
     linker.func_wrap("caf", "emit", host_emit)?;
     linker.func_wrap("caf", "log", host_log)?;
@@ -1632,6 +1677,7 @@ pub fn instantiate_at(artifact: &Arc<Artifact>, index: usize) -> Result<Session>
     let mut store = Store::new(
         &engine,
         HostState {
+            llm: llm::Mailbox::default(),
             fs,
             fds: Vec::new(),
             artifact: artifact.clone(),
