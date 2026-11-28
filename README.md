@@ -123,3 +123,7 @@ layout, and the reconstruction guarantees are specified in
   glossary shared across CAF ecosystem documents.
 - [`examples/gis-demo/gis-profile.md`](examples/gis-demo/gis-profile.md) — an example profile
   layered on top of the generic container.
+
+### Optional Bazel incremental builds
+
+CAF can generate a Bazel build graph from `caf-build.toml`, using Bazel scheduling and local caching. GIS provides data conversion, WASM, packaging and verification targets; existing Cargo/CLI entry points remain available. See [Bazel builds](doc/bazel.md) for setup, limitations and acceptance checks.

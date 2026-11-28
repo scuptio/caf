@@ -11,6 +11,7 @@ The WASM component reads *both* through the same payload-fs ABI and parses
 each format internally — the browser never sees the format.
 """
 
+import argparse
 import json
 import struct
 import os
@@ -88,14 +89,19 @@ def build_wkb(features):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(here, "payload", "data")
-    src = os.path.join(data_dir, GEOJSON)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", default=os.path.join(data_dir, GEOJSON))
+    parser.add_argument("--output", default=os.path.join(data_dir, WKB_OUT))
+    args = parser.parse_args()
+    src = args.input
 
     with open(src) as f:
         fc = json.load(f)
 
     features = [feature_from_geojson(f) for f in fc.get("features", [])]
 
-    with open(os.path.join(data_dir, WKB_OUT), "wb") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
+    with open(args.output, "wb") as f:
         f.write(build_wkb(features))
 
     kinds = {}

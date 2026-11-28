@@ -1,3 +1,7 @@
 target/
 node_modules/
 __pycache__/
+
+# Optional Bazel backend: local tools/cache and output symlinks.
+.caf-bazel/
+/bazel-*

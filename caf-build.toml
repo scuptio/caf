@@ -1,0 +1,22 @@
+schema_version = 1
+
+[[tasks]]
+name = "gis_wkb"
+tool = "//examples/gis-demo:make_data"
+inputs = ["//examples/gis-demo:payload/data/global.geo.json"]
+outputs = ["global.wkb"]
+args = ["--input", "$(location //examples/gis-demo:payload/data/global.geo.json)", "--output", "$(out global.wkb)"]
+
+[[artifacts]]
+name = "gis"
+config = "examples/gis-demo/build.toml"
+[artifacts.generated]
+"gis-demo.wasm" = "//examples/gis-demo:wasm"
+"payload/data/global.wkb" = ":gis_wkb"
+
+[[artifacts]]
+name = "gis_sealed"
+config = "examples/gis-demo/build-sealed.toml"
+[artifacts.generated]
+"gis-demo.wasm" = "//examples/gis-demo:wasm"
+"payload/data/global.wkb" = ":gis_wkb"

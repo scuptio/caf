@@ -1,0 +1,25 @@
+module(name = "caf", version = "0.1.0")
+
+bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "rules_rust", version = "0.65.0")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(python_version = "3.12.11")
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2024",
+    versions = ["1.90.0"],
+    extra_target_triples = ["wasm32-unknown-unknown"],
+)
+use_repo(rust, "rust_toolchains")
+register_toolchains("@rust_toolchains//:all")
+
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "gis_crates",
+    cargo_lockfile = "//examples/gis-demo:Cargo.lock",
+    manifests = ["//examples/gis-demo:Cargo.toml"],
+    supported_platform_triples = ["wasm32-unknown-unknown", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-apple-darwin"],
+)
+use_repo(crate, "gis_crates")

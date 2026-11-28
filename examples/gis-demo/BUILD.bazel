@@ -1,0 +1,27 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_rust//rust:defs.bzl", "rust_shared_library")
+load(":wasm.bzl", "wasm_component")
+
+exports_files(["Cargo.toml", "Cargo.lock", "build.toml", "build-sealed.toml"] + glob(["interfaces/**", "payload/**"]))
+
+py_binary(
+    name = "make_data",
+    srcs = ["make_data.py"],
+    main = "make_data.py",
+    visibility = ["//visibility:public"],
+)
+
+rust_shared_library(
+    name = "component",
+    crate_name = "gis_demo",
+    crate_root = "src/lib.rs",
+    srcs = glob(["src/**/*.rs"]),
+    edition = "2024",
+    deps = ["//crates/guest:caf_guest", "@gis_crates//:serde", "@gis_crates//:serde_json"],
+)
+
+wasm_component(
+    name = "wasm",
+    actual = ":component",
+    visibility = ["//visibility:public"],
+)

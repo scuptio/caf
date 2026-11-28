@@ -114,3 +114,7 @@ caf-tool versions                    # 受支持的容器格式版本
   英中术语表。
 - [`examples/gis-demo/gis-profile.zh-CN.md`](examples/gis-demo/gis-profile.zh-CN.md)
   —— 叠加在通用容器之上的示例 profile。
+
+### 可选 Bazel 增量构建
+
+CAF 可将 `caf-build.toml` 转换为 Bazel 构建图，复用 Bazel 的依赖调度和本地缓存。GIS 示例已提供数据转换、WASM、打包及验证目标；原 Cargo/CLI 入口保留。使用方法、边界和验收命令见 [Bazel 构建说明](doc/bazel.zh-CN.md)。

@@ -71,3 +71,21 @@ jobs:
       - run: cargo install cargo-fuzz --locked
       - run: cargo fuzz build
         working-directory: fuzz
+
+  bazel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+      - name: Bootstrap host CAF tool
+        run: cargo build --locked -p caf-tool
+      - name: Check generated build graph and staging
+        run: |
+          target/debug/caf-tool bazel generate --project caf-build.toml --check
+          CAF_TEST_TOOL="$PWD/target/debug/caf-tool" python3 -m unittest discover -s bazel -p 'test_*.py'
+      - name: Verify real incremental builds in disposable workspace
+        run: python3 script/test_bazel.py --tool target/debug/caf-tool

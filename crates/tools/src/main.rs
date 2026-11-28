@@ -20,6 +20,7 @@ use caf_core::{crypto, hex, layout, payload, verify, version};
 use caf_runtime::{Artifact, FileSource};
 
 mod assemble;
+mod bazel;
 mod config;
 mod export;
 mod exports;
@@ -44,6 +45,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Generate and execute an optional Bazel build graph.
+    Bazel {
+        #[command(subcommand)]
+        command: bazel::Command,
+    },
     #[command(about = "Export all CAF contents to a ZIP (sealed artifacts require a key)")]
     Export {
         #[arg(value_name = "FILE")]
@@ -227,6 +233,7 @@ fn main() -> Result<()> {
 /// the CLI surface without spawning a process.
 fn dispatch(command: Command) -> Result<()> {
     match command {
+        Command::Bazel { command } => bazel::execute(command)?,
         Command::Export {
             file,
             output,

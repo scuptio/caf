@@ -1,0 +1,11 @@
+# Generated support file: caf-tool bazel (schema 1). Do not edit in generated projects.
+load("@rules_python//python:defs.bzl", "py_binary")
+
+exports_files(["defs.bzl", "runner.py"])
+
+py_binary(
+    name = "runner",
+    srcs = ["runner.py"],
+    main = "runner.py",
+    visibility = ["//visibility:public"],
+)
