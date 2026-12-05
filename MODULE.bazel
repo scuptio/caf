@@ -4,6 +4,10 @@ bazel_dep(name = "rules_python", version = "1.6.3")
 bazel_dep(name = "rules_rust", version = "0.65.0")
 bazel_dep(name = "rules_cc", version = "0.2.4")
 
+cc = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
+use_repo(cc, "local_config_cc_toolchains")
+register_toolchains("@local_config_cc_toolchains//:all")
+
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(python_version = "3.12.11")
 
