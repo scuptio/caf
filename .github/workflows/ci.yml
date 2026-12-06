@@ -81,6 +81,12 @@ jobs:
         with:
           bazelisk-cache: true
           repository-cache: true
+      - name: Install Bazelisk
+        run: |
+          curl -sSfL https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-amd64 -o bazelisk
+          echo '37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1  bazelisk' | sha256sum -c -
+          chmod +x bazelisk
+          sudo mv bazelisk /usr/local/bin/bazel
       - name: Bootstrap host CAF tool
         run: cargo build --locked -p caf-tool
       - name: Check generated build graph and staging

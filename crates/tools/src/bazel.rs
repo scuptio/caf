@@ -539,6 +539,7 @@ pub fn execute(command: Command) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
     #[test]
     fn paths_and_names() {

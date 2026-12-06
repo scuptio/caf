@@ -1,0 +1,11 @@
+# The host C++ toolchain (@local_config_cc//:cc-compiler-k8) carries
+# x86_64/linux target constraints, so @@bazel_tools//tools/cpp:toolchain_type
+# cannot resolve for wasm32 targets. Rust links wasm32 via rust-lld and never
+# invokes a C++ linker, so re-register the same cc_toolchain without target
+# constraints purely to satisfy toolchain resolution.
+toolchain(
+    name = "host_cc_any_target",
+    toolchain = "@local_config_cc//:cc-compiler-k8",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+    visibility = ["//visibility:public"],
+)

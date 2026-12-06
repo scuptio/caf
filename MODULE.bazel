@@ -5,8 +5,8 @@ bazel_dep(name = "rules_rust", version = "0.65.0")
 bazel_dep(name = "rules_cc", version = "0.2.4")
 
 cc = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
-use_repo(cc, "local_config_cc_toolchains")
-register_toolchains("@local_config_cc_toolchains//:all")
+use_repo(cc, "local_config_cc")
+register_toolchains("//bazel/toolchains:host_cc_any_target")
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(python_version = "3.12.11")
@@ -23,8 +23,8 @@ register_toolchains("@rust_toolchains//:all")
 crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
 crate.from_cargo(
     name = "gis_crates",
-    cargo_lockfile = "//examples/gis-demo:Cargo.lock",
-    manifests = ["//examples/gis-demo:Cargo.toml"],
+    cargo_lockfile = "//bazel/gis-deps:Cargo.lock",
+    manifests = ["//bazel/gis-deps:Cargo.toml"],
     supported_platform_triples = ["wasm32-unknown-unknown", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-apple-darwin"],
 )
 use_repo(crate, "gis_crates")

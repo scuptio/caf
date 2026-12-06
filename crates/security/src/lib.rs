@@ -300,6 +300,7 @@ fn charge(used: &mut u64, max: u64, n: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
     fn policy(self_read: bool) -> CapabilityPolicy {
@@ -442,6 +443,7 @@ mod tests {
 
 #[cfg(test)]
 mod llm_policy_tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
     #[test]
     fn llm_is_versioned_mediated_and_external() {

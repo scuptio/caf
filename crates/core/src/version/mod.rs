@@ -226,6 +226,7 @@ pub fn load_envelope(bytes: &[u8], version: u32) -> Result<manifest::Envelope> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
     #[test]

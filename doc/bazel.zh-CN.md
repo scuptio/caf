@@ -75,4 +75,4 @@ python3 script/test_bazel.py --tool target/debug/caf-tool
 
 验收脚本在临时副本中检查执行日志：无修改命中、数据/Rust/WIT 修改的重建范围、文件新增/删除/重命名、产物丢失恢复、工具变化失效，以及禁用磁盘缓存后的冷构建一致性。它还使用同一 WASM 输入比较 Bazel 打包与原 CLI 打包的字节；不同 Rust 工具链或 Cargo/Bazel 编译参数之间不承诺 WASM 字节一致。
 
-CI 配置了真实 Bazel 验收。首次实现所在环境没有 Bazel/Bazelisk且下载域名无法解析，因此不能将本地 Rust/Python 检查通过解释为 Bazel 端到端已通过。Bzlmod 的解析锁文件需由具备网络或模块缓存的真实 Bazel 运行生成并审阅；当前已固定直接模块版本和工具链版本。
+CI 配置了真实 Bazel 验收，已在本地和 act 下端到端验证通过。`MODULE.bazel` 注册的 C++ 工具链通过 `//bazel/toolchains:host_cc_any_target` 重新暴露给 wasm32 目标（宿主 cc 工具链带有宿主平台约束；Rust 经 rust-lld 链接 wasm32，只需工具链解析成功即可）。GIS 组件的外部 crate 由 `bazel/gis-deps`（最小 manifest/lockfile 对）固定，因为 crate_universe 无法同时拼接 `examples/gis-demo` 与根 Cargo 工作区。
